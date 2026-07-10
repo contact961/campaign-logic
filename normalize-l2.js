@@ -4,32 +4,45 @@
 // ignored. Output keys match the custom-field NAMES in ../../ghl-snapshot/config/taxonomy.js
 // (n8n maps names → field ids per tenant at push time).
 
-const ALIASES = {
-  l2VoterId:   ['lalvoterid', 'l2_voter_id', 'voter_id', 'sos_voterid', 'statevoterid'],
-  firstName:   ['first_name', 'firstname', 'voters_firstname', 'nm_first'],
-  lastName:    ['last_name', 'lastname', 'voters_lastname', 'nm_last'],
-  phone:       ['phone', 'cellphone', 'cell_phone', 'voters_phone', 'telephone', 'mobile'],
-  email:       ['email', 'email_address'],
-  precinct:    ['precinct', 'precinct_name', 'voters_precinct', 'precinctname'],
-  county:      ['county', 'county_name', 'voters_countyname'],
+// Column-name aliases, matched case-insensitively (first non-empty match wins). Exported so
+// callers can report which of a file's headers went unrecognized (see unmappedHeaders).
+export const ALIASES = {
+  l2VoterId:   ['lalvoterid', 'l2_voter_id', 'voter_id', 'voterid', 'sos_voterid', 'statevoterid', 'state_voter_id', 'registrant_id'],
+  firstName:   ['first_name', 'firstname', 'voters_firstname', 'nm_first', 'fname', 'given_name'],
+  lastName:    ['last_name', 'lastname', 'voters_lastname', 'nm_last', 'lname', 'surname', 'family_name'],
+  phone:       ['phone', 'phone_number', 'cellphone', 'cell_phone', 'cell', 'voters_phone', 'voters_cellphone', 'telephone', 'mobile', 'mobile_phone'],
+  email:       ['email', 'email_address', 'email1', 'personal_email', 'voters_email'],
+  precinct:    ['precinct', 'precinct_name', 'precinct_code', 'voters_precinct', 'precinctname'],
+  county:      ['county', 'county_name', 'countyname', 'voters_countyname'],
   cd:          ['congressional_district', 'cd', 'us_congressional_district'],
   hd:          ['state_house_district', 'hd', 'legislative_district_lower', 'state_leg_lower'],
   sd:          ['state_senate_district', 'sd', 'legislative_district_upper', 'state_leg_upper'],
-  party:       ['party', 'parties_description', 'registered_party', 'party_affiliation'],
+  party:       ['party', 'parties_description', 'registered_party', 'party_affiliation', 'party_name', 'voters_party'],
   regDate:     ['registration_date', 'voters_registrationdate', 'reg_date'],
-  turnout:     ['turnout_score', 'general_turnout_score', 'ge_turnout'],
-  support:     ['support_score', 'party_support_score'],
+  turnout:     ['turnout_score', 'general_turnout_score', 'ge_turnout', 'turnout', 'general_turnout'],
+  support:     ['support_score', 'party_support_score', 'candidate_support_score'],
   votePropensity: ['vote_propensity', 'general_votes', 'vote_frequency'],
-  address1:    ['residence_addresses_addressline', 'residence_address_line_1', 'reg_address_1', 'address', 'address1', 'voters_address'],
-  city:        ['residence_addresses_city', 'reg_city', 'city', 'voters_city'],
-  state:       ['residence_addresses_state', 'reg_state', 'state', 'voters_state'],
-  postalCode:  ['residence_addresses_zip', 'reg_zip', 'zip', 'zipcode', 'postal_code', 'voters_zip'],
-  partisan:    ['partisan_score', 'partisanship_score', 'party_lean', 'partisan'],
+  address1:    ['residence_addresses_addressline', 'residence_address_line_1', 'address_line_1', 'reg_address_1', 'address', 'address1', 'street_address', 'voters_address'],
+  city:        ['residence_addresses_city', 'reg_city', 'city', 'town', 'voters_city'],
+  state:       ['residence_addresses_state', 'reg_state', 'state', 'st', 'voters_state'],
+  postalCode:  ['residence_addresses_zip', 'reg_zip', 'zip', 'zip5', 'zipcode', 'zip_code', 'postal_code', 'voters_zip'],
+  partisan:    ['partisan_score', 'partisanship_score', 'partisanship', 'party_lean', 'partisan_lean', 'partisan'],
   donorProp:   ['donor_score', 'donor_propensity', 'contributor_score'],
   volProp:     ['volunteer_score', 'volunteer_propensity', 'activist_score'],
-  latitude:    ['residence_addresses_latitude', 'latitude', 'lat', 'voters_latitude'],
-  longitude:   ['residence_addresses_longitude', 'longitude', 'lng', 'lon', 'voters_longitude'],
+  latitude:    ['residence_addresses_latitude', 'latitude', 'lat', 'geo_latitude', 'voters_latitude'],
+  longitude:   ['residence_addresses_longitude', 'longitude', 'lng', 'lon', 'geo_longitude', 'voters_longitude'],
 };
+
+// Every header spelling we recognize, lowercased — for reporting unmapped columns.
+const KNOWN_HEADERS = new Set(Object.values(ALIASES).flat());
+
+// Given a CSV's header names, return the ones we don't recognize (and therefore ignore on import).
+// Lets the caller surface "these columns were dropped" instead of losing them silently.
+export function unmappedHeaders(headers) {
+  return (headers || [])
+    .map((h) => (h == null ? '' : String(h).trim()))
+    .filter((h) => h !== '' && !KNOWN_HEADERS.has(h.toLowerCase()));
+}
 
 const PARTY_MAP = {
   d: 'Democrat', dem: 'Democrat', democrat: 'Democrat', democratic: 'Democrat',
