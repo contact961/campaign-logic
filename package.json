@@ -1,0 +1,26 @@
+{
+  "name": "@contact961/campaign-logic",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./classify": "./classify.js",
+    "./dedupe": "./dedupe.js",
+    "./donor-tier": "./donor-tier.js",
+    "./ghl-request": "./ghl-request.js",
+    "./ghl-send": "./ghl-send.js",
+    "./l2-codes": "./l2-codes.js",
+    "./normalize-l2": "./normalize-l2.js",
+    "./reconcile-l2": "./reconcile-l2.js",
+    "./tenant": "./tenant.js",
+    "./translate": "./translate.js"
+  },
+  "files": [
+    "*.js"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": "github:contact961/campaign-logic",
+  "license": "UNLICENSED"
+}
