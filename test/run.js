@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeL2Row, normalizePhone, computeUniverse } from '../normalize-l2.js';
+import { normalizeL2Row, normalizePhone, computeUniverse, campaignPivot } from '../normalize-l2.js';
 import { planDedupe } from '../dedupe.js';
 import { reconcileL2 } from '../reconcile-l2.js';
 import { computeDonorState } from '../donor-tier.js';
@@ -89,6 +89,52 @@ test('computeUniverse: degrades gracefully when scores are missing', () => {
   assert.equal(u.priority, 'Low');
   assert.equal(u.partisanKnown, false);
   assert.deepEqual(u.channels, { canvass: false, phone: true, mail: true, digital: true });
+});
+
+test('campaignPivot: only a Democratic or Republican campaign has a party base', () => {
+  for (const p of ['Democrat', 'Democratic', 'democratic-farmer-labor', 'D', 'dem']) assert.equal(campaignPivot(p), 'D', p);
+  for (const p of ['Republican', 'R', 'rep', 'GOP']) assert.equal(campaignPivot(p), 'R', p);
+  for (const p of ['Independent', 'independent/npa', 'Nonpartisan', 'Libertarian', 'Green', 'Working Families', '', null, undefined]) {
+    assert.equal(campaignPivot(p), null, String(p));
+  }
+});
+
+test('computeUniverse: an Independent campaign is NOT treated as Republican', () => {
+  // Was: R registrant -> Base / GOTV, D registrant -> Opponent / no channels. No party base now:
+  // everyone is Swing, tiered by turnout, in the Persuasion universe.
+  const r = computeUniverse({ party: 'Republican', partisan: 92, turnout: 88 }, 'Independent');
+  assert.equal(r.alignment, 'Swing');
+  assert.equal(r.category, 7);
+  assert.equal(r.universeType, 'Persuasion');
+  assert.equal(r.partyPivot, null);
+  const d = computeUniverse({ party: 'Democrat', partisan: 8, turnout: 88 }, 'Independent');
+  assert.equal(d.alignment, 'Swing');
+  assert.equal(d.category, 7);
+  assert.deepEqual(d.channels, { canvass: true, phone: true, mail: true, digital: true });
+  // D/R lean says nothing about support for a non-major-party campaign either.
+  assert.equal(computeUniverse({ party: 'Independent/NPA', partisan: 95, turnout: 60 }, 'Independent').alignment, 'Swing');
+  assert.equal(computeUniverse({ party: 'Independent/NPA', partisan: 95, turnout: 60 }, 'Independent').category, 8);
+  assert.equal(computeUniverse({ party: 'Republican', turnout: 20 }, 'Libertarian').category, 9);
+});
+
+test('computeUniverse: a campaign with no party set gets no party base (was: treated as Republican)', () => {
+  for (const cp of ['', null, undefined, 'Nonpartisan']) {
+    const u = computeUniverse({ party: 'Democrat', partisan: 10, turnout: 85 }, cp);
+    assert.equal(u.alignment, 'Swing', String(cp));
+    assert.equal(u.universeType, 'Persuasion', String(cp));
+  }
+  // callers that pass no voter data (intake signups) still get a valid result
+  assert.equal(computeUniverse({}, '').alignment, 'Swing');
+  assert.equal(computeUniverse(undefined, '').category, 9);
+});
+
+test('computeUniverse: Democratic and Republican campaigns are unchanged', () => {
+  assert.equal(computeUniverse({ party: 'Republican', turnout: 88 }, 'Republican').alignment, 'Base');
+  assert.equal(computeUniverse({ party: 'Democrat', turnout: 88 }, 'Republican').alignment, 'Opponent');
+  assert.equal(computeUniverse({ party: 'Democrat', turnout: 88 }, 'Democratic').alignment, 'Base');
+  assert.equal(computeUniverse({ party: 'Republican', turnout: 88 }, 'D').alignment, 'Opponent');
+  assert.equal(computeUniverse({ party: 'Independent/NPA', partisan: 75, turnout: 88 }, 'GOP').alignment, 'Lean Ours');
+  assert.equal(computeUniverse({ party: 'Republican', turnout: 88 }, 'Republican').partyPivot, 'R');
 });
 
 test('normalizeL2Row applies universe fields + tags when campaignParty passed', () => {

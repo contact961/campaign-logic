@@ -93,17 +93,31 @@ const CAT_MATRIX = {
   'Opponent|High': 12, 'Opponent|Medium': 12, 'Opponent|Low': 12,
 };
 
+// The campaign's party is the pivot: its registrants are Base, the other major party's are Opponent.
+// Only a Democratic or Republican campaign has that pivot. An independent, third-party or nonpartisan
+// campaign — or one whose party isn't set — has no party base, so registration and D/R lean say nothing
+// about support: everyone is Swing, tiered by turnout (Persuasion). (Before v0.3.0 anything that wasn't
+// "Dem" was treated as Republican, so an Independent campaign got Republicans as its Base.)
+export function campaignPivot(campaignParty) {
+  const p = String(campaignParty || '').trim();
+  if (/^d$/i.test(p) || /\bdem/i.test(p)) return 'D';
+  if (/^r$/i.test(p) || /\b(rep|gop)/i.test(p)) return 'R';
+  return null;
+}
+
 export function computeUniverse(input, campaignParty) {
-  const cp = /dem/i.test(String(campaignParty || '')) ? 'D' : 'R';
+  input = input || {};
+  const cp = campaignPivot(campaignParty);
   const party = String(input.party || '');
-  const isOwn = cp === 'R' ? /republican/i.test(party) : /democrat/i.test(party);
-  const isOpp = cp === 'R' ? /democrat/i.test(party) : /republican/i.test(party);
+  const isOwn = cp === 'R' ? /republican/i.test(party) : cp === 'D' ? /democrat/i.test(party) : false;
+  const isOpp = cp === 'R' ? /democrat/i.test(party) : cp === 'D' ? /republican/i.test(party) : false;
   const num = (v) => (v != null && v !== '' && !isNaN(Number(v)) ? Number(v) : null);
   const ps = num(input.partisan);
   const partisanKnown = ps != null;
 
   let alignment;
-  if (isOwn) alignment = 'Base';
+  if (!cp) alignment = 'Swing'; // no party pivot -> nobody is Base/Opponent by registration or D/R lean
+  else if (isOwn) alignment = 'Base';
   else if (isOpp) alignment = 'Opponent';
   else if (!partisanKnown) alignment = 'Swing'; // unaffiliated w/ no lean model → treat as swing
   else {
@@ -134,7 +148,7 @@ export function computeUniverse(input, campaignParty) {
 
   return {
     alignment, category, categoryName, categoryLabel: catStr + ' - ' + categoryName,
-    priority, universeType, channels, tags, partisanKnown,
+    priority, universeType, channels, tags, partisanKnown, partyPivot: cp,
   };
 }
 
